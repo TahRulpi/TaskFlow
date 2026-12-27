@@ -1,0 +1,70 @@
+# Render Blueprint: deploys all three TaskFlow services from this repo.
+# Render dashboard → New → Blueprint → pick this repository.
+# The database is external (Neon, free): paste its connection string when
+# Render asks for DATABASE_URL. See DEPLOY.md for the full walkthrough.
+
+services:
+  # ---------- Node.js + TypeScript API (REST + GraphQL) ----------
+  - type: web
+    name: taskflow-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: services/api
+    # --include=dev: TypeScript is a dev dependency but is needed to build.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true        # Render creates a long random secret
+      - key: DATABASE_URL
+        sync: false                # you paste the Neon connection string
+      - key: ANALYTICS_URL
+        fromService:
+          type: web
+          name: taskflow-analytics
+          property: host
+      - key: ANALYTICS_TIMEOUT_MS
+        value: "6000"              # free services sleep; give it time to wake
+      - key: CORS_ORIGIN
+        fromService:
+          type: web
+          name: taskflow-web
+          property: host
+
+  # ---------- Python FastAPI analytics microservice ----------
+  - type: web
+    name: taskflow-analytics
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: services/analytics
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+
+  # ---------- React frontend (static site, free and always on) ----------
+  - type: web
+    name: taskflow-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite              # let React Router handle /projects/... and /profile
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: taskflow-api
+          property: host

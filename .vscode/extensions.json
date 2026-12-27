@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "graphql.vscode-graphql-syntax",
+    "ms-azuretools.vscode-docker",
+    "vitest.explorer"
+  ]
+}

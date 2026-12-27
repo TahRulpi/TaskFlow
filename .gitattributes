@@ -1,0 +1,2 @@
+# Keep LF line endings in the repo so Linux servers and Docker get clean files.
+* text=auto eol=lf

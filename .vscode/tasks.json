@@ -1,0 +1,65 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start all",
+      "dependsOn": ["analytics", "api", "web"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "analytics",
+      "type": "shell",
+      "command": "${workspaceFolder}/services/analytics/.venv/Scripts/python -m uvicorn app.main:app --port 8000 --reload",
+      "linux": { "command": "${workspaceFolder}/services/analytics/.venv/bin/python -m uvicorn app.main:app --port 8000 --reload" },
+      "osx": { "command": "${workspaceFolder}/services/analytics/.venv/bin/python -m uvicorn app.main:app --port 8000 --reload" },
+      "options": { "cwd": "${workspaceFolder}/services/analytics" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "servers", "panel": "dedicated" }
+    },
+    {
+      "label": "api",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/services/api",
+        "env": { "STORAGE": "memory" }
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "servers", "panel": "dedicated" }
+    },
+    {
+      "label": "web",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "servers", "panel": "dedicated" }
+    },
+    {
+      "label": "Test all",
+      "dependsOn": ["test api", "test analytics"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "test api",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/services/api" },
+      "problemMatcher": []
+    },
+    {
+      "label": "test analytics",
+      "type": "shell",
+      "command": "${workspaceFolder}/services/analytics/.venv/Scripts/python -m pytest -q",
+      "linux": { "command": "${workspaceFolder}/services/analytics/.venv/bin/python -m pytest -q" },
+      "osx": { "command": "${workspaceFolder}/services/analytics/.venv/bin/python -m pytest -q" },
+      "options": { "cwd": "${workspaceFolder}/services/analytics" },
+      "problemMatcher": []
+    }
+  ]
+}

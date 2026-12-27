@@ -1,0 +1,47 @@
+name: taskflow
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: taskflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taskflow}
+      POSTGRES_DB: taskflow
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  analytics:
+    build: ./services/analytics
+    # Internal only: not published to the host. Only the API talks to it.
+    expose:
+      - "8000"
+
+  api:
+    build: ./services/api
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://taskflow:${POSTGRES_PASSWORD:-taskflow}@postgres:5432/taskflow
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      ANALYTICS_URL: http://analytics:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      analytics:
+        condition: service_started
+    ports:
+      - "4000:4000"
+
+  web:
+    build: ./web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
