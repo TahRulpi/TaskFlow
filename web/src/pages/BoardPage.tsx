@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { describeError, gql, rest } from '../api';
+import BossBar from '../components/BossBar';
 import InsightsPanel from '../components/InsightsPanel';
+import QuestHelper from '../components/QuestHelper';
 import TaskCard from '../components/TaskCard';
 import { usePlayer } from '../player';
 import {
   RARITY,
   STATUSES,
+  type Boss,
   type Insights,
   type Project,
   type Reward,
@@ -21,6 +24,7 @@ const BOARD_QUERY = /* GraphQL */ `
     project(id: $id) {
       id name description createdAt
       tasks { id title description status priority dueDate }
+      boss { name icon maxHp hp defeated }
       insights {
         total completed completionRate overdue healthScore
         byStatus { todo in_progress done }
@@ -30,7 +34,7 @@ const BOARD_QUERY = /* GraphQL */ `
   }
 `;
 
-type Board = Project & { tasks: Task[]; insights: Insights | null };
+type Board = Project & { tasks: Task[]; insights: Insights | null; boss: Boss };
 
 export default function BoardPage() {
   const { id } = useParams<{ id: string }>();
@@ -42,6 +46,8 @@ export default function BoardPage() {
   const [toast, setToast] = useState<{ title: string; reward: Reward | null } | null>(null);
   const { refresh: refreshPlayer } = usePlayer();
   const toastTimer = useRef<number | undefined>(undefined);
+  const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +65,7 @@ export default function BoardPage() {
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
+    setNotice(null);
     try {
       await action();
       await load();
@@ -79,6 +86,7 @@ export default function BoardPage() {
   }
 
   async function move(task: Task, status: TaskStatus) {
+    if (task.status === status) return;
     let reward: Reward | null = null;
     const ok = await run(async () => {
       // The server decides the reward; the browser only displays it.
@@ -90,13 +98,27 @@ export default function BoardPage() {
       setToast({ title: task.title, reward });
       void refreshPlayer();
       const r = reward as Reward | null;
-      const extra = r && (r.leveledUp || r.newBadges.length > 0);
+      const extra = r && (r.leveledUp || r.newBadges.length > 0 || r.bossDefeated);
       window.clearTimeout(toastTimer.current);
       toastTimer.current = window.setTimeout(() => setToast(null), extra ? 4200 : 2600);
     }
   }
 
   const remove = (task: Task) => run(() => rest('DELETE', `/tasks/${task.id}`));
+
+  // Drag and drop between columns. The card's buttons still do the same thing
+  // for keyboard and touch users, who can't drag.
+  function drop(e: DragEvent, status: TaskStatus) {
+    e.preventDefault();
+    setDragOver(null);
+    const task = board?.tasks.find((t) => t.id === e.dataTransfer.getData('text/task-id'));
+    if (task) void move(task, status);
+  }
+
+  function questsAdded(count: number) {
+    setNotice(`${count} ${count === 1 ? 'quest' : 'quests'} added to Available.`);
+    void load();
+  }
 
   if (board === undefined) return <p className="muted">Loading…</p>;
   if (board === null)
@@ -119,6 +141,7 @@ export default function BoardPage() {
         {board.description && <p className="muted">{board.description}</p>}
       </div>
 
+      <BossBar boss={board.boss} />
       <InsightsPanel insights={board.insights} />
 
       <form className="window inline-form add-quest" onSubmit={addTask}>
@@ -133,13 +156,31 @@ export default function BoardPage() {
         <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-label="Due date" />
         <button className="btn primary">Add quest</button>
       </form>
+      <QuestHelper projectId={board.id} onAdded={questsAdded} />
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
 
       <div className="board">
         {STATUSES.map((col) => {
           const tasks = board.tasks.filter((t) => t.status === col.key);
           return (
-            <section key={col.key} className={`window column col-${col.key}`} aria-label={col.label}>
+            <section
+              key={col.key}
+              className={`window column col-${col.key} ${dragOver === col.key ? 'drop-target' : ''}`}
+              aria-label={col.label}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(col.key);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null);
+              }}
+              onDrop={(e) => drop(e, col.key)}
+            >
               <header>
                 <h3>
                   <span className="column-icon" aria-hidden="true">{col.icon}</span>
@@ -176,6 +217,11 @@ export default function BoardPage() {
           </div>
           {toast.reward?.leveledUp && (
             <div className="toast-row level-up">✨ Level up! You reached Lv {toast.reward.level}</div>
+          )}
+          {toast.reward?.bossDefeated && (
+            <div className="toast-row boss-win">
+              🏆 You defeated the {toast.reward.bossDefeated.name}! <span aria-hidden="true">{toast.reward.bossDefeated.icon}</span>
+            </div>
           )}
           {toast.reward?.newBadges.map((b) => (
             <div key={b.id} className="toast-row badge-unlock">

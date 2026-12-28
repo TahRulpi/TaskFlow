@@ -8,6 +8,9 @@ const PLAYER_QUERY = /* GraphQL */ `
       level totalXp xpIntoLevel xpForNextLevel
       currentStreak longestStreak questsCompleted epicCompleted
       badges { id name icon description earnedAt }
+      weeklyXp { day xp }
+      coins
+      loadout { theme frame }
     }
   }
 `;
@@ -35,6 +38,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // The equipped shop theme recolours the whole app through CSS variables.
+  const theme = player?.loadout.theme ?? 'theme-sakura';
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
+  }, [theme]);
 
   return <PlayerContext.Provider value={{ player, refresh }}>{children}</PlayerContext.Provider>;
 }

@@ -1,10 +1,12 @@
 import type { Pool } from 'pg';
+import type { Loadout, PurchaseResult } from '../../domain/shop.js';
 import type { Project, Task, User } from '../../domain/types.js';
 import type {
   NewTask,
   NewXpEvent,
   PlayerRepository,
   ProjectRepository,
+  ShopRepository,
   TaskRepository,
   TaskUpdate,
   UserRepository,
@@ -224,6 +226,63 @@ export class PgPlayerRepository implements PlayerRepository {
        SELECT $1, unnest($2::text[])
        ON CONFLICT DO NOTHING`,
       [userId, badgeIds],
+    );
+  }
+}
+
+export class PgShopRepository implements ShopRepository {
+  constructor(private readonly db: Pool) {}
+
+  async listPurchases(userId: string) {
+    const { rows } = await this.db.query('SELECT item_id, price FROM user_purchases WHERE user_id = $1', [userId]);
+    return rows.map((r: Row) => ({ itemId: r.item_id as string, price: r.price as number }));
+  }
+
+  async purchase(userId: string, itemId: string, price: number): Promise<PurchaseResult> {
+    const client = await this.db.connect();
+    try {
+      await client.query('BEGIN');
+      // One purchase per user at a time: the lock is held until COMMIT, so two
+      // requests can't both pass the balance check with the same coins.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
+      const { rows } = await client.query(
+        `SELECT
+           (SELECT COALESCE(SUM(amount), 0) FROM xp_events WHERE user_id = $1)::int AS earned,
+           (SELECT COALESCE(SUM(price), 0) FROM user_purchases WHERE user_id = $1)::int AS spent,
+           EXISTS (SELECT 1 FROM user_purchases WHERE user_id = $1 AND item_id = $2) AS owned`,
+        [userId, itemId],
+      );
+      const { earned, spent, owned } = rows[0];
+      let result: PurchaseResult = 'ok';
+      if (owned) result = 'owned';
+      else if (earned - spent < price) result = 'insufficient';
+      else {
+        await client.query('INSERT INTO user_purchases (user_id, item_id, price) VALUES ($1, $2, $3)', [
+          userId,
+          itemId,
+          price,
+        ]);
+      }
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getLoadout(userId: string): Promise<Loadout | null> {
+    const { rows } = await this.db.query('SELECT theme, frame FROM user_loadout WHERE user_id = $1', [userId]);
+    return rows[0] ? { theme: rows[0].theme, frame: rows[0].frame } : null;
+  }
+
+  async setLoadout(userId: string, loadout: Loadout) {
+    await this.db.query(
+      `INSERT INTO user_loadout (user_id, theme, frame) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET theme = EXCLUDED.theme, frame = EXCLUDED.frame`,
+      [userId, loadout.theme, loadout.frame],
     );
   }
 }

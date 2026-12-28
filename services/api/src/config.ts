@@ -28,6 +28,9 @@ export const config = {
   /** Free hosting sleeps idle services; allow a longer wait there. */
   analyticsTimeoutMs: Number(process.env.ANALYTICS_TIMEOUT_MS ?? 2000),
   /** Comma-separated list of browser origins allowed to call the API. */
+  /** Optional: enables the AI Quest Helper. Without it the built-in planner is used. */
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY?.trim() || null,
+  aiModel: process.env.AI_MODEL?.trim() || 'claude-opus-5-6',
   /** Behind a hosting proxy, trust its X-Forwarded-For so rate limits see real client IPs. */
   trustProxy: isProduction,
   corsOrigins: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => publicUrl(o)),

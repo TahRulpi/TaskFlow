@@ -39,6 +39,15 @@ Your site is at `https://taskflow-web.onrender.com` (Render shows the exact addr
 
 If a name was already taken, Render adds a suffix. Everything still connects, because the services find each other by name.
 
+## 5. Optional: turn on the Claude Quest Helper
+The Quest Helper works without this, using its built-in planner. To have Claude plan quests instead:
+
+1. Create an API key at [platform.claude.com](https://platform.claude.com) (a Console account, separate from claude.ai). API calls are billed to that account.
+2. In Render, open **taskflow-api** → **Environment** → **Add Environment Variable**: key `ANTHROPIC_API_KEY`, value your key. Save and redeploy.
+3. Optionally set `AI_MODEL` to choose the model (default `claude-opus-5-6`).
+
+The key stays on the server. The API logs `AI Quest Helper: on (...)` at startup when it's set.
+
 ## Updating
 Every `git push` to `main` redeploys automatically.
 
@@ -47,4 +56,6 @@ Every `git push` to `main` redeploys automatically.
 |---|---|---|
 | "Can't reach the TaskFlow API" on the first visit | The API was asleep | Wait a minute and try again |
 | "Stats are offline" | The analytics service is still waking up | Refresh after a few seconds |
-| API logs show `ECONNREFUSED` or SSL errors | Wrong DATABASE_URL | Re-copy it from Neon, including `?sslmode=require` |
+| API logs show `ECONNREFUSED` or SSL errors | Wrong or missing DATABASE_URL | Re-copy it from Neon, including `?sslmode=require` |
+| "Failed to fetch" on login | The site is calling the wrong API address | Check the API log line `Allowed browser origins:`; it must list your site's `https://...onrender.com` address |
+| Quest Helper says "built-in planner" | No `ANTHROPIC_API_KEY` on taskflow-api | See step 5 |

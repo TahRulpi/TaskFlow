@@ -2,6 +2,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import { GraphQLError } from 'graphql';
 import type { Container } from '../container.js';
 import { AppError, UnauthorizedError } from '../domain/errors.js';
+import { bossFor } from '../domain/boss.js';
 import type { Project } from '../domain/types.js';
 import { bearerToken } from '../http/middleware.js';
 
@@ -48,7 +49,13 @@ const typeDefs = /* GraphQL */ `
     tasks(status: TaskStatus): [Task!]!
     "Null when the analytics service is unavailable."
     insights: Insights
+    "The project's boss: its HP is the XP of all quests; finished quests deal damage."
+    boss: Boss!
   }
+
+  type Boss { name: String! icon: String! maxHp: Int! hp: Int! defeated: Boolean! }
+  type DayXp { day: String! xp: Int! }
+  type Loadout { theme: String! frame: String! }
 
   type Badge {
     id: ID!
@@ -69,6 +76,11 @@ const typeDefs = /* GraphQL */ `
     questsCompleted: Int!
     epicCompleted: Int!
     badges: [Badge!]!
+    "XP per day for the last 7 days, oldest first."
+    weeklyXp: [DayXp!]!
+    "Coins to spend in the shop: XP earned minus coins spent."
+    coins: Int!
+    loadout: Loadout!
   }
 
   input ProjectInput { name: String! description: String }
@@ -122,6 +134,11 @@ export function createGraphQLHandler(c: Container) {
         taskCount: (p: Project, _a, ctx) => c.tasks.count(requireUser(ctx), p.id),
         tasks: (p: Project, { status }, ctx) => c.tasks.list(requireUser(ctx), p.id, status ?? undefined),
         insights: (p: Project, _a, ctx) => c.insights.forProject(requireUser(ctx), p.id),
+        boss: async (p: Project, _a, ctx) => bossFor(p.id, await c.tasks.list(requireUser(ctx), p.id)),
+      },
+      Player: {
+        coins: async (_p, _a, ctx) => (await c.shop.getShop(requireUser(ctx))).coins,
+        loadout: (_p, _a, ctx) => c.shop.getLoadout(requireUser(ctx)),
       },
       Task: {
         createdAt: (t) => iso(t.createdAt),

@@ -1,4 +1,6 @@
+import { bossFor } from '../domain/boss.js';
 import {
+  addDays,
   BADGES,
   computeStreaks,
   levelFromXp,
@@ -45,9 +47,11 @@ export class PlayerService {
     const totalXp = this.totalXp(events);
     const after = levelFromXp(totalXp);
 
+    const projectTasks = await this.tasks.listByProject(task.projectId);
+    const boss = bossFor(task.projectId, projectTasks);
     const newBadges = await this.awardBadges(userId, {
       ...this.factsFrom(events),
-      projectsCleared: (await this.isProjectCleared(task.projectId)) ? 1 : 0,
+      projectsCleared: this.isPerfect(projectTasks) ? 1 : 0,
     });
 
     return {
@@ -56,6 +60,7 @@ export class PlayerService {
       level: after.level,
       leveledUp: after.level > before.level,
       newBadges,
+      bossDefeated: boss.defeated ? { name: boss.name, icon: boss.icon } : null,
     };
   }
 
@@ -74,7 +79,19 @@ export class PlayerService {
       questsCompleted: facts.questsCompleted,
       epicCompleted: facts.epicCompleted,
       badges: BADGES.map((rule) => this.toView(rule.id, earned.get(rule.id) ?? null)),
+      weeklyXp: this.weeklyXp(events),
     };
+  }
+
+  private weeklyXp(events: XpEvent[]) {
+    const today = utcDay(this.now());
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+    const byDay = new Map(days.map((d) => [d, 0]));
+    for (const e of events) {
+      const day = utcDay(e.createdAt);
+      if (byDay.has(day)) byDay.set(day, byDay.get(day)! + e.amount);
+    }
+    return days.map((day) => ({ day, xp: byDay.get(day)! }));
   }
 
   private async awardBadges(userId: string, facts: PlayerFacts): Promise<BadgeView[]> {
@@ -86,8 +103,7 @@ export class PlayerService {
     return unlocked.map((id) => this.toView(id, now));
   }
 
-  private async isProjectCleared(projectId: string): Promise<boolean> {
-    const tasks = await this.tasks.listByProject(projectId);
+  private isPerfect(tasks: Task[]): boolean {
     return tasks.length >= MIN_TASKS_FOR_PERFECT_PROJECT && tasks.every((t) => t.status === 'done');
   }
 

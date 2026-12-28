@@ -4,6 +4,7 @@ import AuthPage from './pages/AuthPage';
 import BoardPage from './pages/BoardPage';
 import ProfilePage from './pages/ProfilePage';
 import ProjectsPage from './pages/ProjectsPage';
+import ShopPage from './pages/ShopPage';
 import { PlayerProvider, usePlayer } from './player';
 
 function PlayerChip({ name }: { name: string }) {
@@ -12,7 +13,7 @@ function PlayerChip({ name }: { name: string }) {
 
   return (
     <Link to="/profile" className="player" aria-label={`Open ${name}'s profile`}>
-      <span className="avatar" aria-hidden="true">
+      <span className={`avatar ${player?.loadout.frame ?? ''}`} aria-hidden="true">
         {name.charAt(0).toUpperCase()}
       </span>
       <span className="player-info">
@@ -35,6 +36,15 @@ function PlayerChip({ name }: { name: string }) {
   );
 }
 
+function ShopLink() {
+  const { player } = usePlayer();
+  return (
+    <Link to="/shop" className="btn ghost small shop-link" aria-label={player ? `Shop, ${player.coins} coins` : 'Shop'}>
+      🎀 Shop{player && <span className="coins"> 💰 {player.coins}</span>}
+    </Link>
+  );
+}
+
 export default function App() {
   const { user, loading, logout } = useAuth();
 
@@ -49,6 +59,7 @@ export default function App() {
             <span className="logo" aria-hidden="true">♡</span> TaskFlow
           </Link>
           <div className="topbar-right">
+            <ShopLink />
             <PlayerChip name={user.name} />
             <button className="btn ghost small" onClick={logout}>
               Log out
@@ -60,6 +71,7 @@ export default function App() {
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/projects/:id" element={<BoardPage />} />
             <Route path="/profile" element={<ProfilePage name={user.name} />} />
+            <Route path="/shop" element={<ShopPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

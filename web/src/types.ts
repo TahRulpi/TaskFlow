@@ -65,6 +65,45 @@ export interface Player {
   questsCompleted: number;
   epicCompleted: number;
   badges: Badge[];
+  /** Last 7 days, oldest first. */
+  weeklyXp: { day: string; xp: number }[];
+  coins: number;
+  loadout: Loadout;
+}
+
+export interface Loadout {
+  theme: string;
+  frame: string;
+}
+
+export interface Boss {
+  name: string;
+  icon: string;
+  maxHp: number;
+  hp: number;
+  defeated: boolean;
+}
+
+export interface ShopItem {
+  id: string;
+  category: 'theme' | 'frame';
+  name: string;
+  icon: string;
+  description: string;
+  price: number;
+  owned: boolean;
+  equipped: boolean;
+}
+
+export interface Shop {
+  coins: number;
+  loadout: Loadout;
+  items: ShopItem[];
+}
+
+export interface QuestPlan {
+  source: 'ai' | 'built-in';
+  quests: { title: string; priority: TaskPriority; dueDate: string }[];
 }
 
 /** Returned by the API when a quest is completed; null if it already paid out. */
@@ -74,4 +113,5 @@ export interface Reward {
   level: number;
   leveledUp: boolean;
   newBadges: Badge[];
+  bossDefeated: { name: string; icon: string } | null;
 }

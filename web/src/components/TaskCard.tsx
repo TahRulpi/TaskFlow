@@ -19,7 +19,16 @@ export default function TaskCard({ task, onMove, onDelete }: Props) {
   const overdue = isOverdue(task);
 
   return (
-    <article className={`task r-${task.priority} ${task.status === 'done' ? 'is-done' : ''}`}>
+    <article
+      className={`task r-${task.priority} ${task.status === 'done' ? 'is-done' : ''}`}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/task-id', task.id);
+        e.dataTransfer.effectAllowed = 'move';
+        e.currentTarget.classList.add('dragging');
+      }}
+      onDragEnd={(e) => e.currentTarget.classList.remove('dragging')}
+    >
       <div className="task-top">
         <span className="rarity" title={rarity.hint}>
           {rarity.name}

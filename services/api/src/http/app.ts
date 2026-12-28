@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import type { Container } from '../container.js';
 import { createGraphQLHandler } from '../graphql/schema.js';
 import { errorHandler } from './middleware.js';
-import { authRoutes, playerRoutes, projectRoutes, taskRoutes } from './routes.js';
+import { aiRoutes, authRoutes, playerRoutes, projectRoutes, shopRoutes, taskRoutes } from './routes.js';
 
 export interface AppOptions {
   corsOrigins?: string[];
@@ -29,6 +29,8 @@ export function createApp(container: Container, options: AppOptions = {}) {
   app.use('/api/projects', projectRoutes(container));
   app.use('/api/tasks', taskRoutes(container));
   app.use('/api/player', playerRoutes(container));
+  app.use('/api/shop', shopRoutes(container));
+  app.use('/api/ai', aiRoutes(container, { rateLimit: options.rateLimit ?? true }));
 
   const yoga = createGraphQLHandler(container);
   app.use(yoga.graphqlEndpoint, (req, res) => yoga(req, res));

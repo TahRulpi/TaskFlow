@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import type { Loadout, PurchaseResult } from '../../domain/shop.js';
 import type { Project, Task, User } from '../../domain/types.js';
 import type {
   NewTask,
   NewXpEvent,
   PlayerRepository,
   ProjectRepository,
+  ShopRepository,
   TaskRepository,
   TaskUpdate,
   UserRepository,
@@ -143,12 +145,45 @@ export class InMemoryPlayerRepository implements PlayerRepository {
   }
 }
 
+export class InMemoryShopRepository implements ShopRepository {
+  private purchases = new Map<string, { itemId: string; price: number }[]>();
+  private loadouts = new Map<string, Loadout>();
+
+  constructor(private readonly player: PlayerRepository) {}
+
+  async listPurchases(userId: string) {
+    return [...(this.purchases.get(userId) ?? [])];
+  }
+
+  async purchase(userId: string, itemId: string, price: number): Promise<PurchaseResult> {
+    const earned = (await this.player.listXpEvents(userId)).reduce((sum, e) => sum + e.amount, 0);
+    // Everything below runs without another await, so no other request can
+    // interleave between the balance check and the purchase: it is atomic.
+    const owned = this.purchases.get(userId) ?? [];
+    if (owned.some((p) => p.itemId === itemId)) return 'owned';
+    const spent = owned.reduce((sum, p) => sum + p.price, 0);
+    if (earned - spent < price) return 'insufficient';
+    this.purchases.set(userId, [...owned, { itemId, price }]);
+    return 'ok';
+  }
+
+  async getLoadout(userId: string) {
+    return this.loadouts.get(userId) ?? null;
+  }
+
+  async setLoadout(userId: string, loadout: Loadout) {
+    this.loadouts.set(userId, { ...loadout });
+  }
+}
+
 export function createInMemoryRepositories(now?: () => Date) {
   const tasks = new InMemoryTaskRepository();
+  const player = new InMemoryPlayerRepository(now);
   return {
     users: new InMemoryUserRepository(),
     projects: new InMemoryProjectRepository(tasks),
     tasks,
-    player: new InMemoryPlayerRepository(now),
+    player,
+    shop: new InMemoryShopRepository(player),
   };
 }

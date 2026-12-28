@@ -63,6 +63,46 @@ export function playerRoutes(c: Container) {
   return router;
 }
 
+export function shopRoutes(c: Container) {
+  const router = Router();
+  router.use(requireAuth(c.auth));
+  router.get('/', async (req, res) => {
+    res.json(await c.shop.getShop(userId(req)));
+  });
+  router.post('/buy', async (req, res) => {
+    res.json(await c.shop.buy(userId(req), req.body));
+  });
+  router.post('/equip', async (req, res) => {
+    res.json(await c.shop.equip(userId(req), req.body));
+  });
+  return router;
+}
+
+export function aiRoutes(c: Container, opts: { rateLimit: boolean }) {
+  const router = Router();
+  router.use(requireAuth(c.auth));
+  router.get('/status', (_req, res) => {
+    res.json({ aiEnabled: c.planner.aiEnabled });
+  });
+  if (opts.rateLimit) {
+    // Each AI call costs money: cap it per player, not per IP.
+    router.use(
+      rateLimit({
+        windowMs: 10 * 60 * 1000,
+        limit: 10,
+        keyGenerator: (req) => userId(req),
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        message: { error: { code: 'RATE_LIMITED', message: 'Too many plans for now. Try again in a few minutes.' } },
+      }),
+    );
+  }
+  router.post('/plan', async (req, res) => {
+    res.json(await c.planner.plan(req.body));
+  });
+  return router;
+}
+
 export function taskRoutes(c: Container) {
   const router = Router();
   router.use(requireAuth(c.auth));

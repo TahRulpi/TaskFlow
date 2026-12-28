@@ -23,7 +23,7 @@ export function utcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function addDays(day: string, n: number): string {
+export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return utcDay(d);
@@ -125,6 +125,8 @@ export interface PlayerProfile {
   questsCompleted: number;
   epicCompleted: number;
   badges: BadgeView[];
+  /** XP earned on each of the last 7 days (UTC), oldest first, ending today. */
+  weeklyXp: { day: string; xp: number }[];
 }
 
 export interface Reward {
@@ -133,4 +135,6 @@ export interface Reward {
   level: number;
   leveledUp: boolean;
   newBadges: BadgeView[];
+  /** Set when this quest dealt the final blow to its project's boss. */
+  bossDefeated: { name: string; icon: string } | null;
 }

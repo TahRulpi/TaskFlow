@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import WeeklyXpChart from '../components/WeeklyXpChart';
 import { usePlayer } from '../player';
 
 function formatDate(iso: string) {
@@ -25,7 +26,7 @@ export default function ProfilePage({ name }: { name: string }) {
       </Link>
 
       <section className="window profile-hero">
-        <span className="avatar big" aria-hidden="true">
+        <span className={`avatar big ${player.loadout.frame}`} aria-hidden="true">
           {name.charAt(0).toUpperCase()}
         </span>
         <div className="profile-main">
@@ -73,6 +74,8 @@ export default function ProfilePage({ name }: { name: string }) {
           <span className="muted small">Best streak</span>
         </div>
       </div>
+
+      <WeeklyXpChart days={player.weeklyXp} />
 
       <section className="window badges">
         <header className="badges-head">

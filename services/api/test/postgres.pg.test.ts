@@ -15,6 +15,7 @@ import { createApp } from '../src/http/app.js';
 import {
   PgPlayerRepository,
   PgProjectRepository,
+  PgShopRepository,
   PgTaskRepository,
   PgUserRepository,
 } from '../src/repositories/postgres/index.js';
@@ -45,6 +46,7 @@ beforeAll(async () => {
       projects: new PgProjectRepository(pool),
       tasks: new PgTaskRepository(pool),
       player: new PgPlayerRepository(pool),
+      shop: new PgShopRepository(pool),
       analytics: { computeInsights: async () => { throw new Error('offline in this test'); } },
       jwtSecret: 'test-secret',
     }),
@@ -113,5 +115,24 @@ describe('PostgreSQL repositories', () => {
     // XP stays after the project is gone (task_id / project_id are SET NULL)
     const profile = await request(app).get('/api/player').set(auth);
     expect(profile.body.totalXp).toBe(50);
+
+    // Shop: 50 coins can't buy a 100-coin item.
+    const tooPricey = await request(app).post('/api/shop/buy').set(auth).send({ itemId: 'frame-hearts' });
+    expect(tooPricey.body.error.code).toBe('INSUFFICIENT_COINS');
+    await pool.query(
+      "INSERT INTO xp_events (user_id, priority, on_time, amount) SELECT id, 'high', true, 100 FROM users WHERE email = 'pg@example.com'",
+    ); // 150 coins now. Two purchases race for them; the advisory lock lets only one win.
+    const race = await Promise.all([
+      request(app).post('/api/shop/buy').set(auth).send({ itemId: 'theme-lavender' }), // 150
+      request(app).post('/api/shop/buy').set(auth).send({ itemId: 'frame-hearts' }), // 100
+    ]);
+    expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+    const shop = await request(app).get('/api/shop').set(auth);
+    expect(shop.body.coins).toBeGreaterThanOrEqual(0);
+    const owned = shop.body.items.filter((i: { owned: boolean; price: number }) => i.owned && i.price > 0);
+    expect(owned).toHaveLength(1);
+    const equip = await request(app).post('/api/shop/equip').set(auth).send({ itemId: owned[0].id });
+    expect(equip.status).toBe(200);
+    expect((await request(app).post('/api/shop/equip').set(auth).send({ itemId: owned[0].id })).status).toBe(200); // upsert
   });
 });
