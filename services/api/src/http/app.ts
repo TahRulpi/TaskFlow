@@ -9,11 +9,14 @@ import { authRoutes, playerRoutes, projectRoutes, taskRoutes } from './routes.js
 export interface AppOptions {
   corsOrigins?: string[];
   rateLimit?: boolean;
+  /** Trust one proxy hop (Render, nginx) so rate limits key on the real client IP. */
+  trustProxy?: boolean;
 }
 
 export function createApp(container: Container, options: AppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (options.trustProxy) app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: false })); // CSP off so the GraphiQL page loads
   app.use(cors({ origin: options.corsOrigins?.length ? options.corsOrigins : false }));
   app.use(express.json({ limit: '100kb' }));

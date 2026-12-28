@@ -1,3 +1,5 @@
+import { publicUrl } from './url.js';
+
 function required(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (value === undefined || value === '') {
@@ -8,10 +10,6 @@ function required(name: string, fallback?: string): string {
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-/** Hosting platforms sometimes hand over a bare host name: add https:// if no scheme. */
-function withScheme(value: string): string {
-  return /^https?:\/\//.test(value) ? value : `https://${value}`;
-}
 
 export const config = {
   port: Number(process.env.PORT ?? 4000),
@@ -26,9 +24,11 @@ export const config = {
   // No default in production: a forgotten secret must fail loudly, not silently use a known value.
   jwtSecret: required('JWT_SECRET', isProduction ? undefined : 'dev-only-secret-change-me'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1d',
-  analyticsUrl: withScheme(process.env.ANALYTICS_URL ?? 'http://localhost:8000'),
+  analyticsUrl: publicUrl(process.env.ANALYTICS_URL ?? 'http://localhost:8000'),
   /** Free hosting sleeps idle services; allow a longer wait there. */
   analyticsTimeoutMs: Number(process.env.ANALYTICS_TIMEOUT_MS ?? 2000),
   /** Comma-separated list of browser origins allowed to call the API. */
-  corsOrigins: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => withScheme(o.trim())),
+  /** Behind a hosting proxy, trust its X-Forwarded-For so rate limits see real client IPs. */
+  trustProxy: isProduction,
+  corsOrigins: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => publicUrl(o)),
 };

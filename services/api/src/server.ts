@@ -41,9 +41,11 @@ async function main() {
     jwtExpiresIn: config.jwtExpiresIn,
   });
 
-  const app = createApp(container, { corsOrigins: config.corsOrigins });
+  const app = createApp(container, { corsOrigins: config.corsOrigins, trustProxy: config.trustProxy });
   const server = app.listen(config.port, () => {
     console.log(`TaskFlow API on http://localhost:${config.port} (GraphQL at /graphql)`);
+    console.log(`Allowed browser origins: ${config.corsOrigins.join(', ')}`);
+    console.log(`Analytics service: ${config.analyticsUrl}`);
   });
 
   const shutdown = () => {
